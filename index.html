@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Live-Performance</title>
+<style>
+  :root { --bg: #fff; --ink: #000; --muted: #6b6b6b; --line: #d9d9d9; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #000; --ink: #fff; --muted: #9a9a9a; --line: #333; }
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); }
+  body {
+    margin: 0 auto; max-width: 880px; padding: 48px 20px 64px;
+    background: var(--bg); color: var(--ink);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+  header { display: flex; justify-content: space-between; align-items: baseline; gap: 16px;
+           border-bottom: 1px solid var(--ink); padding-bottom: 10px; }
+  h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+  .stand, .muted, th, .label, footer { color: var(--muted); }
+  .stand { font-size: 13px; text-align: right; }
+  nav { margin-top: 14px; font-size: 13px; }
+  nav button { all: unset; cursor: pointer; margin-right: 16px; color: var(--muted); }
+  nav button[aria-pressed="true"] { color: var(--ink); border-bottom: 1px solid var(--ink); }
+  nav button:focus-visible { outline: 1px solid var(--ink); outline-offset: 3px; }
+  .hero { margin: 40px 0 6px; font-size: 64px; line-height: 1; font-weight: 300; letter-spacing: -.02em; }
+  .label { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; }
+  .zahlen { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 18px 24px; margin: 36px 0 8px; padding: 18px 0;
+            border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .zahlen div b { display: block; font-size: 22px; font-weight: 400; margin-top: 2px; }
+  h2 { margin: 44px 0 10px; font-size: 12px; font-weight: 600; letter-spacing: .08em;
+       text-transform: uppercase; }
+  .chart { position: relative; }
+  .chart .label { margin: 14px 0 4px; }
+  svg { display: block; width: 100%; height: auto; overflow: visible; }
+  svg text { fill: var(--muted); font-size: 11px; }
+  .tip { position: absolute; top: 0; pointer-events: none; padding: 6px 9px; font-size: 12px;
+         line-height: 1.4; background: var(--bg); border: 1px solid var(--ink); white-space: nowrap;
+         display: none; }
+  .tip b { font-weight: 600; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; min-width: 720px; font-size: 13px; }
+  th, td { padding: 7px 6px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { font-weight: 400; font-size: 12px; border-bottom-color: var(--ink); }
+  th:first-child, td:first-child { text-align: left; }
+  td:last-child, th:last-child { font-weight: 600; color: var(--ink); padding-left: 14px; }
+  td.leer { color: var(--line); }
+  footer { margin-top: 48px; font-size: 12px; line-height: 1.6; max-width: 62ch; }
+  @media (max-width: 560px) { .hero { font-size: 48px; } body { padding-top: 28px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Live-Performance</h1>
+  <div class="stand" id="stand"></div>
+</header>
+<nav id="nav" hidden></nav>
+
+<div class="hero" id="gesamt">–</div>
+<div class="label" id="gesamt-label">seit Start</div>
+
+<div class="zahlen" id="zahlen"></div>
+
+<h2>Verlauf</h2>
+<div class="chart" id="chart"><p class="muted" id="leer">Lade …</p></div>
+
+<h2>Monate</h2>
+<div class="scroll"><table id="tabelle"></table></div>
+
+<footer>
+  Systematische Futures-Strategien, echtes Konto. Rendite in Prozent des hinterlegten Kapitals,
+  nach Gebühren, ohne Zinsen auf die Sicherheiten. Tagesrenditen verkettet. Sharpe und
+  Schwankung annualisiert, ab 20 Handelstagen. Der laufende Tag ist nicht enthalten.
+</footer>
+
+<script>
+const NAMEN = { gesamt: "Gesamt", s183: "S183", mbc: "MBC" };
+const MONATE = ["Jan","Feb","Mär","Apr","Mai","Jun","Jul","Aug","Sep","Okt","Nov","Dez"];
+const $ = id => document.getElementById(id);
+const pct = (v, st = 2, vz = true) => v == null ? "–" :
+  (v < 0 ? "−" : (vz && v > 0 ? "+" : "")) +
+  Math.abs(v * 100).toLocaleString("de-DE", { minimumFractionDigits: st, maximumFractionDigits: st }) + " %";
+const zahl = (v, st = 2) => v == null ? "–" :
+  (v < 0 ? "−" : "") + Math.abs(v).toLocaleString("de-DE", { minimumFractionDigits: st, maximumFractionDigits: st });
+const datum = s => s ? s.slice(8, 10) + "." + s.slice(5, 7) + "." + s.slice(0, 4) : "";
+
+function zeichne(daten, name) {
+  const r = daten.reihen[name], k = r.kennzahlen, tage = r.tage;
+  $("stand").textContent = (daten.demo ? "Beispieldaten · " : "") +
+    (daten.stand ? "Stand " + datum(daten.stand) : "Start " + datum(daten.start));
+  $("gesamt").textContent = tage.length ? pct(k.gesamt) : "–";
+  $("gesamt-label").textContent = "seit " + datum(daten.start);
+
+  const jahr = daten.stand ? daten.stand.slice(0, 4) : null;
+  const monat = daten.stand ? String(+daten.stand.slice(5, 7)) : null;
+  const felder = [
+    ["Monat", pct(jahr ? (r.monate[jahr] || {})[monat] : null)],
+    ["Jahr", pct(jahr ? r.jahre[jahr] : null)],
+    ["Sharpe", zahl(k.sharpe)],
+    ["Schwankung p.a.", pct(k.vol, 1, false)],
+    ["Max. Drawdown", k.tage ? pct(k.maxdd) : "–"],
+    ["Handelstage", k.tage ? String(k.tage) : "–"],
+  ];
+  $("zahlen").innerHTML = felder.map(([l, w]) =>
+    `<div><span class="label">${l}</span><b>${w}</b></div>`).join("");
+
+  // Monatstabelle
+  const jahre = Object.keys(r.jahre).sort();
+  let h = "<thead><tr><th>Jahr</th>" + MONATE.map(m => `<th>${m}</th>`).join("") + "<th>Jahr</th></tr></thead><tbody>";
+  for (const j of jahre.slice().reverse()) {
+    h += `<tr><td>${j}</td>`;
+    for (let m = 1; m <= 12; m++) {
+      const v = (r.monate[j] || {})[String(m)];
+      h += v == null ? '<td class="leer">·</td>' : `<td>${pct(v, 2, false)}</td>`;
+    }
+    h += `<td>${pct(r.jahre[j], 2, false)}</td></tr>`;
+  }
+  if (!jahre.length) h += '<tr><td colspan="14" style="text-align:left;font-weight:400;color:var(--muted);padding-left:6px">Noch kein abgeschlossener Tag.</td></tr>';
+  $("tabelle").innerHTML = h + "</tbody>";
+
+  verlauf(daten, tage);
+}
+
+function verlauf(daten, tage) {
+  const box = $("chart");
+  if (!tage.length) {
+    box.innerHTML = `<p class="muted">Start am ${datum(daten.start)}. Der erste Tag erscheint nach dem ersten Lauf.</p>`;
+    box.onpointermove = box.onpointerdown = box.onpointerleave = null;
+    return;
+  }
+  // Punkt 0 ist der Vorabend des Starts mit 0 %
+  const p = [{ d: null, tag: null, kum: 0, dd: 0 }]
+    .concat(tage.map(t => ({ d: t[0], tag: t[1], kum: t[2], dd: t[3] })));
+  if (p.some(q => q.dd == null)) {            // Datendatei ohne Rückgang: hier nachrechnen
+    let hoch = 1;
+    p.forEach(q => { hoch = Math.max(hoch, 1 + q.kum); q.dd = Math.min(0, (1 + q.kum) / hoch - 1); });
+  }
+  // in echten Pixeln zeichnen, damit die Schrift auch auf dem Telefon lesbar bleibt.
+  // Oben der Verlauf, darunter kleiner der Rückgang vom Hoch, beide auf derselben Zeitachse.
+  const W = Math.max(280, box.clientWidth), H = W < 520 ? 220 : 300, L = 46, R = 12, T = 10, B = 8;
+  const H2 = W < 520 ? 100 : 124, T2 = 6, B2 = 26;
+  let lo = Math.min(0, ...p.map(x => x.kum)), hi = Math.max(0, ...p.map(x => x.kum));
+  if (hi - lo < 0.004) { hi += 0.002; lo -= 0.002; }
+  const pad = (hi - lo) * 0.08; lo -= pad; hi += pad;
+  const x = i => L + (W - L - R) * (p.length > 1 ? i / (p.length - 1) : 0);
+  const y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
+  // 4 bis 5 runde Stufen
+  const roh = (hi - lo) / 4, pot = Math.pow(10, Math.floor(Math.log10(roh)));
+  const schritt = [1, 2, 2.5, 5, 10].map(f => f * pot).find(s => s >= roh) || roh;
+  const st = schritt * 100 < 1 ? (schritt * 100 < 0.1 ? 2 : 1) : 0;
+  let g = "", g2 = "";
+  for (let v = Math.ceil(lo / schritt) * schritt; v <= hi + 1e-12; v += schritt) {
+    const null0 = Math.abs(v) < 1e-12;
+    g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(${null0 ? "--ink" : "--line"})" stroke-width="1"/>` +
+         `<text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${pct(v, st, false)}</text>`;
+  }
+  // Monatsanfänge auf der Zeitachse, höchstens rund 8 Beschriftungen
+  const marken = [];
+  p.forEach((q, i) => { if (i && (i === 1 || q.d.slice(0, 7) !== p[i - 1].d?.slice(0, 7))) marken.push(i); });
+  const jede = Math.ceil(marken.length / (W < 520 ? 4 : 8));
+  marken.filter((_, n) => n % jede === 0).forEach(i => {
+    const q = p[i], txt = i === 1 ? datum(q.d).slice(0, 6) : MONATE[+q.d.slice(5, 7) - 1] + " ’" + q.d.slice(2, 4);
+    g2 += `<text x="${x(i)}" y="${H2 - 6}" text-anchor="${i === 1 ? "start" : "middle"}">${txt}</text>`;
+  });
+  const pfad = p.map((q, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(q.kum).toFixed(1)).join("");
+
+  // Rückgang vom Hoch: 0 liegt oben, die Achse reicht bis knapp unter den tiefsten Punkt
+  const tief = Math.min(-0.002, ...p.map(q => q.dd)) * 1.08;
+  const y2 = v => T2 + (H2 - T2 - B2) * (v / tief);
+  const roh2 = -tief / 2, pot2 = Math.pow(10, Math.floor(Math.log10(roh2)));
+  const schritt2 = [1, 2, 2.5, 5, 10].map(f => f * pot2).find(s => s >= roh2) || roh2;
+  const st2 = schritt2 * 100 < 1 ? (schritt2 * 100 < 0.1 ? 2 : 1) : 0;
+  for (let n = 0; -n * schritt2 >= tief - 1e-12; n++) {
+    const v = -n * schritt2;
+    g2 += `<line x1="${L}" x2="${W - R}" y1="${y2(v)}" y2="${y2(v)}" stroke="var(${n ? "--line" : "--ink"})" stroke-width="1"/>` +
+          `<text x="${L - 8}" y="${y2(v) + 4}" text-anchor="end">${pct(v, st2, false)}</text>`;
+  }
+  const pfad2 = p.map((q, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y2(q.dd).toFixed(1)).join("");
+  const flaeche = pfad2 + `L${x(p.length - 1).toFixed(1)} ${y2(0)}L${x(0).toFixed(1)} ${y2(0)}Z`;
+
+  const faden = (id, o, u) => `<line id="${id}" y1="${o}" y2="${u}" stroke="var(--muted)" stroke-width="1" visibility="hidden"/>`;
+  const punkt = (id, r) => `<circle id="${id}" r="${r}" fill="var(--ink)" stroke="var(--bg)" stroke-width="2" visibility="hidden"/>`;
+  box.innerHTML =
+    `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Verlauf der kumulierten Rendite seit Start">${g}` +
+    `<path d="${pfad}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>` +
+    faden("fk", T, H - B) + punkt("pk", 4) + `</svg>` +
+    `<div class="label">Drawdown</div>` +
+    `<svg viewBox="0 0 ${W} ${H2}" role="img" aria-label="Rückgang vom bisherigen Hoch">` +
+    `<path d="${flaeche}" fill="var(--ink)" fill-opacity=".1"/>${g2}` +
+    `<path d="${pfad2}" fill="none" stroke="var(--ink)" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>` +
+    faden("fk2", T2, H2 - B2) + punkt("pk2", 3.5) + `</svg>` +
+    `<div class="tip" id="tip"></div>`;
+  const svg = box.querySelector("svg"), tip = $("tip");
+  const setze = (id, attr) => { const e = $(id); for (const k in attr) e.setAttribute(k, attr[k]); };
+  const zeige = e => {
+    const b = svg.getBoundingClientRect(), mx = (e.clientX - b.left) / b.width * W;
+    const i = Math.max(1, Math.min(p.length - 1, Math.round((mx - L) / (W - L - R) * (p.length - 1))));
+    const q = p[i];
+    setze("fk", { x1: x(i), x2: x(i), visibility: "visible" });
+    setze("fk2", { x1: x(i), x2: x(i), visibility: "visible" });
+    setze("pk", { cx: x(i), cy: y(q.kum), visibility: "visible" });
+    setze("pk2", { cx: x(i), cy: y2(q.dd), visibility: "visible" });
+    tip.innerHTML = `${datum(q.d)}<br><b>${pct(q.kum)}</b> seit Start<br>Tag ${pct(q.tag)}<br>Drawdown ${pct(q.dd)}`;
+    tip.style.display = "block";
+    const px = x(i) / W * b.width, rechts = px + 14 + tip.offsetWidth > b.width;
+    tip.style.left = (rechts ? px - 14 - tip.offsetWidth : px + 14) + "px";
+  };
+  const weg = () => {
+    tip.style.display = "none";
+    ["fk", "fk2", "pk", "pk2"].forEach(id => $(id).setAttribute("visibility", "hidden"));
+  };
+  box.onpointermove = box.onpointerdown = zeige;
+  box.onpointerleave = weg;
+}
+
+// „?demo" zeigt erfundene Zahlen aus demo.json (uvr python -m live.track --demo)
+fetch(new URLSearchParams(location.search).has("demo") ? "demo.json" : "data.json", { cache: "no-store" })
+  .then(a => { if (!a.ok) throw new Error(a.status); return a.json(); })
+  .then(daten => {
+    const namen = Object.keys(daten.reihen);
+    let aktiv = "gesamt";
+    if (namen.length > 1) {                 // Version 2: weitere Reihen neben "gesamt"
+      const nav = $("nav"); nav.hidden = false;
+      nav.innerHTML = namen.map(n => `<button data-n="${n}" aria-pressed="${n === aktiv}">${NAMEN[n] || n}</button>`).join("");
+      nav.addEventListener("click", e => {
+        const n = e.target.dataset.n; if (!n) return;
+        aktiv = n;
+        nav.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.n === n));
+        zeichne(daten, n);
+      });
+    }
+    zeichne(daten, aktiv);
+    let breite = window.innerWidth, warte;
+    window.addEventListener("resize", () => {
+      if (window.innerWidth === breite) return;
+      breite = window.innerWidth;
+      clearTimeout(warte); warte = setTimeout(() => zeichne(daten, aktiv), 120);
+    });
+  })
+  .catch(() => { $("chart").innerHTML = '<p class="muted">Keine Daten gefunden (data.json).</p>'; });
+</script>
+</body>
+</html>
