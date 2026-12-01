@@ -77,7 +77,7 @@
 <footer>
   Systematische Futures-Strategien, echtes Konto. Rendite in Prozent des hinterlegten Kapitals,
   nach Gebühren, ohne Zinsen auf die Sicherheiten. Tagesrenditen verkettet. Sharpe und
-  Schwankung annualisiert, ab 20 Handelstagen. Ziel-Vol ist die angestrebte Schwankung des
+  Vol annualisiert, ab 20 Handelstagen. Ziel-Vol ist die angestrebte Volatilität des
   gesamten Systems. Der laufende Tag ist nicht enthalten.
 </footer>
 
@@ -110,7 +110,7 @@ function zeichne(daten, name) {
     ["Monat", pct(jahr ? (r.monate[jahr] || {})[monat] : null)],
     ["Jahr", pct(jahr ? r.jahre[jahr] : null)],
     ["Sharpe", zahl(k.sharpe)],
-    ["Schwankung p.a.", pct(k.vol, 1, false)],
+    ["Vol p.a.", pct(k.vol, 1, false)],
     ["Max. Drawdown", k.tage ? pct(k.maxdd) : "–"],
     ["Handelstage", k.tage ? String(k.tage) : "–"],
   ];
