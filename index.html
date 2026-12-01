@@ -75,7 +75,7 @@
 <div class="scroll"><table id="tabelle"></table></div>
 
 <footer>
-  Systematische Futures-Strategien, echtes Konto. Rendite in Prozent des hinterlegten Kapitals,
+  Systematische Futures-Strategien<span id="fuss-vol"></span>, echtes Konto. Rendite in Prozent des hinterlegten Kapitals,
   nach Gebühren, ohne Zinsen auf die Sicherheiten. Tagesrenditen verkettet. Sharpe und
   Vol annualisiert, ab 20 Handelstagen. Ziel-Vol ist die angestrebte Volatilität des
   gesamten Systems. Der laufende Tag ist nicht enthalten.
@@ -99,6 +99,7 @@ function zeichne(daten, name) {
   $("gesamt").textContent = tage.length ? pct(k.gesamt) : "–";
   $("gesamt-label").textContent = (daten.demo ? "Beispiel · " : "") + "seit " + datum(daten.start) +
     (daten.ziel_vol ? " · Ziel-Vol " + pct(daten.ziel_vol, 0, false) + " p.a." : "");
+  $("fuss-vol").textContent = daten.ziel_vol ? ", Ziel-Vol " + pct(daten.ziel_vol, 0, false) : "";
   const hinweis = $("hinweis");
   hinweis.hidden = !daten.demo;
   if (daten.demo) hinweis.textContent = "Beispieldaten, keine echten Ergebnisse. Die echte Reihe beginnt am " +
