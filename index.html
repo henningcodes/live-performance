@@ -27,6 +27,7 @@
   nav button { all: unset; cursor: pointer; margin-right: 16px; color: var(--muted); }
   nav button[aria-pressed="true"] { color: var(--ink); border-bottom: 1px solid var(--ink); }
   nav button:focus-visible { outline: 1px solid var(--ink); outline-offset: 3px; }
+  .hinweis { margin: 20px 0 0; padding: 10px 12px; border: 1px solid var(--ink); font-size: 13px; }
   .hero { margin: 40px 0 6px; font-size: 64px; line-height: 1; font-weight: 300; letter-spacing: -.02em; }
   .label { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; }
   .zahlen { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
@@ -60,6 +61,7 @@
   <div class="stand" id="stand"></div>
 </header>
 <nav id="nav" hidden></nav>
+<p class="hinweis" id="hinweis" hidden></p>
 
 <div class="hero" id="gesamt">–</div>
 <div class="label" id="gesamt-label">seit Start</div>
@@ -75,7 +77,8 @@
 <footer>
   Systematische Futures-Strategien, echtes Konto. Rendite in Prozent des hinterlegten Kapitals,
   nach Gebühren, ohne Zinsen auf die Sicherheiten. Tagesrenditen verkettet. Sharpe und
-  Schwankung annualisiert, ab 20 Handelstagen. Der laufende Tag ist nicht enthalten.
+  Schwankung annualisiert, ab 20 Handelstagen. Ziel-Vol ist die angestrebte Schwankung des
+  gesamten Systems. Der laufende Tag ist nicht enthalten.
 </footer>
 
 <script>
@@ -94,7 +97,12 @@ function zeichne(daten, name) {
   $("stand").textContent = (daten.demo ? "Beispieldaten · " : "") +
     (daten.stand ? "Stand " + datum(daten.stand) : "Start " + datum(daten.start));
   $("gesamt").textContent = tage.length ? pct(k.gesamt) : "–";
-  $("gesamt-label").textContent = "seit " + datum(daten.start);
+  $("gesamt-label").textContent = (daten.demo ? "Beispiel · " : "") + "seit " + datum(daten.start) +
+    (daten.ziel_vol ? " · Ziel-Vol " + pct(daten.ziel_vol, 0, false) + " p.a." : "");
+  const hinweis = $("hinweis");
+  hinweis.hidden = !daten.demo;
+  if (daten.demo) hinweis.textContent = "Beispieldaten, keine echten Ergebnisse. Die echte Reihe beginnt am " +
+    datum(daten.echter_start || daten.start) + " und ersetzt diese Zahlen nach dem ersten abgeschlossenen Handelstag.";
 
   const jahr = daten.stand ? daten.stand.slice(0, 4) : null;
   const monat = daten.stand ? String(+daten.stand.slice(5, 7)) : null;
