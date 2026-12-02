@@ -11,6 +11,7 @@
     :root { --bg: #000; --ink: #fff; --muted: #9a9a9a; --line: #333; }
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   html { background: var(--bg); }
   body {
     margin: 0 auto; max-width: 880px; padding: 48px 20px 64px;
@@ -21,19 +22,25 @@
   header { display: flex; justify-content: space-between; align-items: baseline; gap: 16px;
            border-bottom: 1px solid var(--ink); padding-bottom: 10px; }
   h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
-  .stand, .muted, th, .label, footer { color: var(--muted); }
+  .stand, .muted, th, .label, footer, .erw { color: var(--muted); }
   .stand { font-size: 13px; text-align: right; }
-  nav { margin-top: 14px; font-size: 13px; }
-  nav button { all: unset; cursor: pointer; margin-right: 16px; color: var(--muted); }
-  nav button[aria-pressed="true"] { color: var(--ink); border-bottom: 1px solid var(--ink); }
-  nav button:focus-visible { outline: 1px solid var(--ink); outline-offset: 3px; }
+  .leiste { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px 24px;
+            margin-top: 14px; font-size: 13px; }
+  nav { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+  nav.einheit { flex: none; }
+  .knopf { all: unset; cursor: pointer; color: var(--muted); white-space: nowrap; }
+  .knopf[aria-pressed="true"] { color: var(--ink); border-bottom: 1px solid var(--ink); }
+  .knopf:hover { color: var(--ink); }
+  .knopf:focus-visible { outline: 1px solid var(--ink); outline-offset: 3px; }
   .hinweis { margin: 20px 0 0; padding: 10px 12px; border: 1px solid var(--ink); font-size: 13px; }
   .hero { margin: 40px 0 6px; font-size: 64px; line-height: 1; font-weight: 300; letter-spacing: -.02em; }
   .label { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; }
+  .neben { margin-top: 6px; font-size: 15px; }
   .zahlen { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
             gap: 18px 24px; margin: 36px 0 8px; padding: 18px 0;
             border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-  .zahlen div b { display: block; font-size: 22px; font-weight: 400; margin-top: 2px; }
+  .zahlen.eur { grid-template-columns: repeat(3, 1fr); }
+  .zahlen div b { display: block; font-size: 22px; font-weight: 400; margin-top: 2px; white-space: nowrap; }
   h2 { margin: 44px 0 10px; font-size: 12px; font-weight: 600; letter-spacing: .08em;
        text-transform: uppercase; }
   .chart { position: relative; }
@@ -46,13 +53,28 @@
   .tip b { font-weight: 600; }
   .scroll { overflow-x: auto; }
   table { border-collapse: collapse; width: 100%; min-width: 720px; font-size: 13px; }
+  table.eur { min-width: 940px; }
   th, td { padding: 7px 6px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
   th { font-weight: 400; font-size: 12px; border-bottom-color: var(--ink); }
   th:first-child, td:first-child { text-align: left; }
   td:last-child, th:last-child { font-weight: 600; color: var(--ink); padding-left: 14px; }
   td.leer { color: var(--line); }
   footer { margin-top: 48px; font-size: 12px; line-height: 1.6; max-width: 62ch; }
-  @media (max-width: 560px) { .hero { font-size: 48px; } body { padding-top: 28px; } }
+  footer p { margin: 0 0 10px; }
+  .erw { margin-top: 28px; font-size: 12px; }
+  .erw form { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 10px; }
+  .erw input[type="password"] { font: inherit; font-size: 16px; color: var(--ink); background: var(--bg);
+         border: 1px solid var(--ink); border-radius: 0; padding: 6px 8px; width: 200px; }
+  .erw input[type="password"]:focus-visible { outline: 1px solid var(--ink); outline-offset: 2px; }
+  .erw .los { color: var(--ink); border-bottom: 1px solid var(--ink); }
+  .erw label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+  .erw [role="alert"] { color: var(--ink); flex-basis: 100%; }
+  @media (max-width: 560px) {
+    .hero { font-size: 48px; } body { padding-top: 28px; }
+    .leiste { flex-direction: column; }
+    .zahlen.eur { grid-template-columns: repeat(2, 1fr); }
+    .hero.eur { font-size: 40px; }
+  }
 </style>
 </head>
 <body>
@@ -60,11 +82,18 @@
   <h1>Live-Performance</h1>
   <div class="stand" id="stand"></div>
 </header>
-<nav id="nav" hidden></nav>
+<div class="leiste">
+  <nav id="nav" aria-label="Reihe" hidden></nav>
+  <nav id="einheit" class="einheit" aria-label="Einheit" hidden>
+    <button class="knopf" data-e="pct" aria-pressed="true">Prozent</button>
+    <button class="knopf" data-e="eur" aria-pressed="false">Euro</button>
+  </nav>
+</div>
 <p class="hinweis" id="hinweis" hidden></p>
 
 <div class="hero" id="gesamt">–</div>
 <div class="label" id="gesamt-label">seit Start</div>
+<div class="neben" id="gesamt-neben" hidden></div>
 
 <div class="zahlen" id="zahlen"></div>
 
@@ -75,98 +104,141 @@
 <div class="scroll"><table id="tabelle"></table></div>
 
 <footer>
-  Systematische Futures-Strategien<span id="fuss-vol"></span>, echtes Konto. Rendite in Prozent des hinterlegten Kapitals,
+  <p>Systematische Futures-Strategien<span id="fuss-vol"></span>, echtes Konto. Rendite in Prozent des hinterlegten Kapitals,
   nach Gebühren, ohne Zinsen auf die Sicherheiten. Tagesrenditen verkettet. Sharpe und
   Vol annualisiert, ab 20 Handelstagen. Ziel-Vol ist die angestrebte Volatilität des
-  gesamten Systems. Der laufende Tag ist nicht enthalten.
+  gesamten Systems. Der laufende Tag ist nicht enthalten.</p>
+  <p id="fuss-erw" hidden></p>
 </footer>
 
+<div class="erw" id="erw" hidden>
+  <button class="knopf" id="erw-knopf" type="button">Erweitert</button>
+  <button class="knopf" id="erw-zu" type="button" hidden>Sperren</button>
+  <form id="erw-form" hidden>
+    <input id="erw-pw" type="password" autocomplete="current-password" placeholder="Passwort" aria-label="Passwort">
+    <button class="knopf los" type="submit">Öffnen</button>
+    <label><input id="erw-merken" type="checkbox"> auf diesem Gerät merken</label>
+    <span id="erw-fehler" role="alert"></span>
+  </form>
+</div>
+
 <script>
-const NAMEN = { gesamt: "Gesamt", s183: "S183", mbc: "MBC" };
+const NAMEN = { s183: "S183", mbc: "MBC", gesamt: "S183 + MBC", welt: "S183 + MBC + MSCI World", msci: "MSCI World" };
 const MONATE = ["Jan","Feb","Mär","Apr","Mai","Jun","Jul","Aug","Sep","Okt","Nov","Dez"];
+const MERKER = "live-performance-schluessel";
 const $ = id => document.getElementById(id);
+const de = (v, min, max) => Math.abs(v).toLocaleString("de-DE", { minimumFractionDigits: min, maximumFractionDigits: max });
 const pct = (v, st = 2, vz = true) => v == null ? "–" :
-  (v < 0 ? "−" : (vz && v > 0 ? "+" : "")) +
-  Math.abs(v * 100).toLocaleString("de-DE", { minimumFractionDigits: st, maximumFractionDigits: st }) + " %";
-const zahl = (v, st = 2) => v == null ? "–" :
-  (v < 0 ? "−" : "") + Math.abs(v).toLocaleString("de-DE", { minimumFractionDigits: st, maximumFractionDigits: st });
+  (v < 0 ? "−" : (vz && v > 0 ? "+" : "")) + de(v * 100, st, st) + " %";
+const zahl = (v, st = 2) => v == null ? "–" : (v < 0 ? "−" : "") + de(v, st, st);
+const euro = (v, vz = true, einheit = " €") => v == null ? "–" :
+  (v < 0 ? "−" : (vz && v > 0 ? "+" : "")) + de(Math.round(v), 0, 0) + einheit;
+const mio = v => v == null ? "–" : de(v / 1e6, 1, 2) + " Mio €";
 const datum = s => s ? s.slice(8, 10) + "." + s.slice(5, 7) + "." + s.slice(0, 4) : "";
 
-function zeichne(daten, name) {
-  const r = daten.reihen[name], k = r.kennzahlen, tage = r.tage;
+let daten = null, aktiv = "gesamt", einheit = "pct";
+
+function zeichne() {
+  const r = daten.reihen[aktiv], k = r.kennzahlen, tage = r.tage;
+  const erw = !!daten.erweitert, eur = erw && einheit === "eur";
   $("stand").textContent = (daten.demo ? "Beispieldaten · " : "") +
     (daten.stand ? "Stand " + datum(daten.stand) : "Start " + datum(daten.start));
-  $("gesamt").textContent = tage.length ? pct(k.gesamt) : "–";
+  $("gesamt").className = "hero" + (eur ? " eur" : "");
+  $("gesamt").textContent = !tage.length ? "–" : eur ? euro(k.eur) : pct(k.gesamt);
   $("gesamt-label").textContent = (daten.demo ? "Beispiel · " : "") + "seit " + datum(daten.start) +
-    (daten.ziel_vol ? " · Ziel-Vol " + pct(daten.ziel_vol, 0, false) + " p.a." : "");
+    (daten.ziel_vol && aktiv === "gesamt" ? " · Ziel-Vol " + pct(daten.ziel_vol, 0, false) + " p.a." : "");
+  const neben = $("gesamt-neben");
+  neben.hidden = !erw || !tage.length;
+  if (erw) neben.textContent = (eur ? pct(k.gesamt) : euro(k.eur)) + " auf " + mio(k.kapital);
   $("fuss-vol").textContent = daten.ziel_vol ? ", Ziel-Vol " + pct(daten.ziel_vol, 0, false) : "";
   const hinweis = $("hinweis");
   hinweis.hidden = !daten.demo;
   if (daten.demo) hinweis.textContent = "Beispieldaten, keine echten Ergebnisse. Die echte Reihe beginnt am " +
     datum(daten.echter_start || daten.start) + " und ersetzt diese Zahlen nach dem ersten abgeschlossenen Handelstag.";
+  const fuss = $("fuss-erw");
+  fuss.hidden = !erw;
+  if (erw && daten.etf) fuss.textContent = "Erweiterter Modus: Euro-Beträge nach Gebühren. " + daten.etf.name +
+    " ist eine gerechnete Anlage von " + mio(daten.etf.angelegt) + " im thesaurierenden ETF " + daten.etf.symbol +
+    ", gekauft zum Schlusskurs vor dem " + datum(daten.etf.seit) + " und gehalten, ohne Kosten und ohne Umschichtung. " +
+    "Zusammen mit dem ETF: Tages-GuV aller drei, geteilt durch das Kapital der Strategien plus den ETF-Wert am Vorabend. " +
+    "Prozent sind verkettet, Euro addiert; beides passt deshalb nicht genau aufeinander.";
 
   const jahr = daten.stand ? daten.stand.slice(0, 4) : null;
   const monat = daten.stand ? String(+daten.stand.slice(5, 7)) : null;
+  const mon = eur ? r.monate_eur : r.monate, jah = eur ? r.jahre_eur : r.jahre;
+  const w = v => eur ? euro(v) : pct(v);
   const felder = [
-    ["Monat", pct(jahr ? (r.monate[jahr] || {})[monat] : null)],
-    ["Jahr", pct(jahr ? r.jahre[jahr] : null)],
+    ["Monat", w(jahr ? (mon[jahr] || {})[monat] : null)],
+    ["Jahr", w(jahr ? jah[jahr] : null)],
     ["Sharpe", zahl(k.sharpe)],
     ["Vol p.a.", pct(k.vol, 1, false)],
-    ["Max. Drawdown", k.tage ? pct(k.maxdd) : "–"],
+    ["Max. Drawdown", !k.tage ? "–" : eur ? euro(k.eur_maxdd) : pct(k.maxdd)],
     ["Handelstage", k.tage ? String(k.tage) : "–"],
   ];
-  $("zahlen").innerHTML = felder.map(([l, w]) =>
-    `<div><span class="label">${l}</span><b>${w}</b></div>`).join("");
+  $("zahlen").className = "zahlen" + (eur ? " eur" : "");
+  $("zahlen").innerHTML = felder.map(([l, x]) =>
+    `<div><span class="label">${l}</span><b>${x}</b></div>`).join("");
 
   // Monatstabelle
-  const jahre = Object.keys(r.jahre).sort();
+  const zelle = v => eur ? euro(v, false, "") : pct(v, 2, false);
+  const jahre = Object.keys(jah).sort();
   let h = "<thead><tr><th>Jahr</th>" + MONATE.map(m => `<th>${m}</th>`).join("") + "<th>Jahr</th></tr></thead><tbody>";
   for (const j of jahre.slice().reverse()) {
     h += `<tr><td>${j}</td>`;
     for (let m = 1; m <= 12; m++) {
-      const v = (r.monate[j] || {})[String(m)];
-      h += v == null ? '<td class="leer">·</td>' : `<td>${pct(v, 2, false)}</td>`;
+      const v = (mon[j] || {})[String(m)];
+      h += v == null ? '<td class="leer">·</td>' : `<td>${zelle(v)}</td>`;
     }
-    h += `<td>${pct(r.jahre[j], 2, false)}</td></tr>`;
+    h += `<td>${zelle(jah[j])}</td></tr>`;
   }
   if (!jahre.length) h += '<tr><td colspan="14" style="text-align:left;font-weight:400;color:var(--muted);padding-left:6px">Noch kein abgeschlossener Tag.</td></tr>';
   $("tabelle").innerHTML = h + "</tbody>";
+  $("tabelle").className = eur ? "eur" : "";
 
-  verlauf(daten, tage);
+  verlauf(tage, eur);
 }
 
-function verlauf(daten, tage) {
+// Achsenbeschriftung in Euro: Tausend und Millionen, so kurz wie die Stufe es erlaubt
+const euroKurz = (v, schritt) => Math.abs(v) < 1e-9 ? "0" :
+  Math.abs(v) >= 1e6 || schritt >= 1e6 ? zahl(v / 1e6, schritt >= 1e6 ? 0 : schritt >= 1e5 ? 1 : 2) + " Mio" :
+  zahl(v / 1e3, schritt >= 1e3 ? 0 : 1) + " T";
+
+function verlauf(tage, eur) {
   const box = $("chart");
   if (!tage.length) {
     box.innerHTML = `<p class="muted">Start am ${datum(daten.start)}. Der erste Tag erscheint nach dem ersten Lauf.</p>`;
     box.onpointermove = box.onpointerdown = box.onpointerleave = null;
     return;
   }
-  // Punkt 0 ist der Vorabend des Starts mit 0 %
+  // Punkt 0 ist der Vorabend des Starts mit 0
+  const [it, ik, id] = eur ? [4, 5, 6] : [1, 2, 3];
   const p = [{ d: null, tag: null, kum: 0, dd: 0 }]
-    .concat(tage.map(t => ({ d: t[0], tag: t[1], kum: t[2], dd: t[3] })));
+    .concat(tage.map(t => ({ d: t[0], tag: t[it], kum: t[ik], dd: t[id] })));
   if (p.some(q => q.dd == null)) {            // Datendatei ohne Rückgang: hier nachrechnen
     let hoch = 1;
     p.forEach(q => { hoch = Math.max(hoch, 1 + q.kum); q.dd = Math.min(0, (1 + q.kum) / hoch - 1); });
   }
+  const wert = v => eur ? euro(v) : pct(v);
+  const klein = eur ? 2000 : 0.002;           // kleinste Spanne der Achsen
   // in echten Pixeln zeichnen, damit die Schrift auch auf dem Telefon lesbar bleibt.
   // Oben der Verlauf, darunter kleiner der Rückgang vom Hoch, beide auf derselben Zeitachse.
-  const W = Math.max(280, box.clientWidth), H = W < 520 ? 220 : 300, L = 46, R = 12, T = 10, B = 8;
+  const W = Math.max(280, box.clientWidth), H = W < 520 ? 220 : 300, L = eur ? 60 : 46, R = 12, T = 10, B = 8;
   const H2 = W < 520 ? 100 : 124, T2 = 6, B2 = 26;
   let lo = Math.min(0, ...p.map(x => x.kum)), hi = Math.max(0, ...p.map(x => x.kum));
-  if (hi - lo < 0.004) { hi += 0.002; lo -= 0.002; }
+  if (hi - lo < 2 * klein) { hi += klein; lo -= klein; }
   const pad = (hi - lo) * 0.08; lo -= pad; hi += pad;
   const x = i => L + (W - L - R) * (p.length > 1 ? i / (p.length - 1) : 0);
   const y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
   // 4 bis 5 runde Stufen
-  const roh = (hi - lo) / 4, pot = Math.pow(10, Math.floor(Math.log10(roh)));
-  const schritt = [1, 2, 2.5, 5, 10].map(f => f * pot).find(s => s >= roh) || roh;
-  const st = schritt * 100 < 1 ? (schritt * 100 < 0.1 ? 2 : 1) : 0;
+  const stufe = roh => { const pot = Math.pow(10, Math.floor(Math.log10(roh)));
+                         return [1, 2, 2.5, 5, 10].map(f => f * pot).find(s => s >= roh) || roh; };
+  const achse = (v, s) => eur ? euroKurz(v, s) : pct(v, s * 100 < 1 ? (s * 100 < 0.1 ? 2 : 1) : 0, false);
+  const schritt = stufe((hi - lo) / 4);
   let g = "", g2 = "";
-  for (let v = Math.ceil(lo / schritt) * schritt; v <= hi + 1e-12; v += schritt) {
-    const null0 = Math.abs(v) < 1e-12;
+  for (let v = Math.ceil(lo / schritt) * schritt; v <= hi + schritt * 1e-9; v += schritt) {
+    const null0 = Math.abs(v) < schritt * 1e-9;
     g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(${null0 ? "--ink" : "--line"})" stroke-width="1"/>` +
-         `<text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${pct(v, st, false)}</text>`;
+         `<text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${achse(null0 ? 0 : v, schritt)}</text>`;
   }
   // Monatsanfänge auf der Zeitachse, höchstens rund 8 Beschriftungen
   const marken = [];
@@ -179,23 +251,22 @@ function verlauf(daten, tage) {
   const pfad = p.map((q, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(q.kum).toFixed(1)).join("");
 
   // Rückgang vom Hoch: 0 liegt oben, die Achse reicht bis knapp unter den tiefsten Punkt
-  const tief = Math.min(-0.002, ...p.map(q => q.dd)) * 1.08;
+  const tief = Math.min(-klein, ...p.map(q => q.dd)) * 1.08;
   const y2 = v => T2 + (H2 - T2 - B2) * (v / tief);
-  const roh2 = -tief / 2, pot2 = Math.pow(10, Math.floor(Math.log10(roh2)));
-  const schritt2 = [1, 2, 2.5, 5, 10].map(f => f * pot2).find(s => s >= roh2) || roh2;
-  const st2 = schritt2 * 100 < 1 ? (schritt2 * 100 < 0.1 ? 2 : 1) : 0;
-  for (let n = 0; -n * schritt2 >= tief - 1e-12; n++) {
+  const schritt2 = stufe(-tief / 2);
+  for (let n = 0; -n * schritt2 >= tief - schritt2 * 1e-9; n++) {
     const v = -n * schritt2;
     g2 += `<line x1="${L}" x2="${W - R}" y1="${y2(v)}" y2="${y2(v)}" stroke="var(${n ? "--line" : "--ink"})" stroke-width="1"/>` +
-          `<text x="${L - 8}" y="${y2(v) + 4}" text-anchor="end">${pct(v, st2, false)}</text>`;
+          `<text x="${L - 8}" y="${y2(v) + 4}" text-anchor="end">${achse(v, schritt2)}</text>`;
   }
   const pfad2 = p.map((q, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y2(q.dd).toFixed(1)).join("");
   const flaeche = pfad2 + `L${x(p.length - 1).toFixed(1)} ${y2(0)}L${x(0).toFixed(1)} ${y2(0)}Z`;
 
   const faden = (id, o, u) => `<line id="${id}" y1="${o}" y2="${u}" stroke="var(--muted)" stroke-width="1" visibility="hidden"/>`;
   const punkt = (id, r) => `<circle id="${id}" r="${r}" fill="var(--ink)" stroke="var(--bg)" stroke-width="2" visibility="hidden"/>`;
+  const was = eur ? "des Ergebnisses in Euro" : "der kumulierten Rendite";
   box.innerHTML =
-    `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Verlauf der kumulierten Rendite seit Start">${g}` +
+    `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Verlauf ${was} seit Start, ${NAMEN[aktiv] || aktiv}">${g}` +
     `<path d="${pfad}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>` +
     faden("fk", T, H - B) + punkt("pk", 4) + `</svg>` +
     `<div class="label">Drawdown</div>` +
@@ -214,7 +285,7 @@ function verlauf(daten, tage) {
     setze("fk2", { x1: x(i), x2: x(i), visibility: "visible" });
     setze("pk", { cx: x(i), cy: y(q.kum), visibility: "visible" });
     setze("pk2", { cx: x(i), cy: y2(q.dd), visibility: "visible" });
-    tip.innerHTML = `${datum(q.d)}<br><b>${pct(q.kum)}</b> seit Start<br>Tag ${pct(q.tag)}<br>Drawdown ${pct(q.dd)}`;
+    tip.innerHTML = `${datum(q.d)}<br><b>${wert(q.kum)}</b> seit Start<br>Tag ${wert(q.tag)}<br>Drawdown ${wert(q.dd)}`;
     tip.style.display = "block";
     const px = x(i) / W * b.width, rechts = px + 14 + tip.offsetWidth > b.width;
     tip.style.left = (rechts ? px - 14 - tip.offsetWidth : px + 14) + "px";
@@ -227,29 +298,120 @@ function verlauf(daten, tage) {
   box.onpointerleave = weg;
 }
 
+// Reihenwahl und Einheit: nur sichtbar, wenn die Datei mehr als die gemeinsame Reihe enthält
+function zeige(neu) {
+  daten = neu;
+  const namen = Object.keys(daten.reihen);
+  if (!namen.includes(aktiv)) aktiv = namen.includes("gesamt") ? "gesamt" : namen[0];
+  if (!daten.erweitert) einheit = "pct";
+  const nav = $("nav");
+  nav.hidden = namen.length < 2;
+  nav.innerHTML = namen.map(n =>
+    `<button class="knopf" data-n="${n}" aria-pressed="${n === aktiv}">${NAMEN[n] || n}</button>`).join("");
+  $("einheit").hidden = !daten.erweitert;
+  $("einheit").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.e === einheit));
+  zeichne();
+}
+$("nav").addEventListener("click", e => {
+  const n = e.target.dataset.n; if (!n) return;
+  aktiv = n;
+  $("nav").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.n === n));
+  zeichne();
+});
+$("einheit").addEventListener("click", e => {
+  const w = e.target.dataset.e; if (!w) return;
+  einheit = w;
+  $("einheit").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.e === w));
+  zeichne();
+});
+let breite = window.innerWidth, warte;
+window.addEventListener("resize", () => {
+  if (window.innerWidth === breite || !daten) return;
+  breite = window.innerWidth;
+  clearTimeout(warte); warte = setTimeout(zeichne, 120);
+});
+
+// ---------------------------------------------------------------- erweiterter Modus
+// erweitert.json ist mit einem Passwort verschlüsselt (PBKDF2-SHA256, AES-256-GCM) und wird
+// erst hier im Browser geöffnet. Ohne die Datei bleibt der Knopf unsichtbar.
+const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const merker = {
+  lies() { try { return localStorage.getItem(MERKER); } catch (e) { return null; } },
+  setze(v) { try { v ? localStorage.setItem(MERKER, v) : localStorage.removeItem(MERKER); } catch (e) {} },
+};
+let oeffentlich = null;
+
+async function paketLaden() {
+  const a = await fetch("erweitert.json", { cache: "no-store" });
+  if (!a.ok) throw new Error(a.status);
+  return a.json();
+}
+async function schluesselAus(passwort, paket) {
+  const roh = await crypto.subtle.importKey("raw",
+    new TextEncoder().encode(passwort.trim().normalize("NFC")), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", hash: "SHA-256", salt: b64(paket.salz), iterations: paket.runden }, roh, 512);
+  return new Uint8Array(bits).slice(0, 32);
+}
+async function oeffnen(schluessel, paket) {
+  const key = await crypto.subtle.importKey("raw", schluessel, "AES-GCM", false, ["decrypt"]);
+  const klar = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64(paket.nonce) }, key, b64(paket.daten));
+  return JSON.parse(new TextDecoder().decode(klar));
+}
+function erwZustand(offen) {
+  $("erw-knopf").hidden = offen;
+  $("erw-zu").hidden = !offen;
+  $("erw-form").hidden = true;
+  $("erw-fehler").textContent = "";
+}
+$("erw-knopf").addEventListener("click", () => {
+  const f = $("erw-form");
+  f.hidden = !f.hidden;
+  if (!f.hidden) $("erw-pw").focus();
+});
+$("erw-zu").addEventListener("click", () => {
+  merker.setze(null);
+  erwZustand(false);
+  if (oeffentlich) zeige(oeffentlich);
+});
+$("erw-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const fehler = $("erw-fehler"), pw = $("erw-pw").value;
+  if (!pw.trim()) return;
+  fehler.textContent = "Öffne …";
+  try {
+    const paket = await paketLaden();
+    const schluessel = await schluesselAus(pw, paket);
+    const inhalt = await oeffnen(schluessel, paket);
+    if ($("erw-merken").checked) merker.setze(btoa(String.fromCharCode(...schluessel)));
+    $("erw-pw").value = "";
+    erwZustand(true);
+    zeige(inhalt);
+    window.scrollTo({ top: 0 });
+  } catch (err) {
+    fehler.textContent = err && err.name === "OperationError" ? "Falsches Passwort." :
+      "Nicht geöffnet (" + (err && err.message || err) + ").";
+  }
+});
+
 // „?demo" zeigt erfundene Zahlen aus demo.json (uvr python -m live.track --demo)
-fetch(new URLSearchParams(location.search).has("demo") ? "demo.json" : "data.json", { cache: "no-store" })
+const mitDemo = new URLSearchParams(location.search).has("demo");
+fetch(mitDemo ? "demo.json" : "data.json", { cache: "no-store" })
   .then(a => { if (!a.ok) throw new Error(a.status); return a.json(); })
-  .then(daten => {
-    const namen = Object.keys(daten.reihen);
-    let aktiv = "gesamt";
-    if (namen.length > 1) {                 // Version 2: weitere Reihen neben "gesamt"
-      const nav = $("nav"); nav.hidden = false;
-      nav.innerHTML = namen.map(n => `<button data-n="${n}" aria-pressed="${n === aktiv}">${NAMEN[n] || n}</button>`).join("");
-      nav.addEventListener("click", e => {
-        const n = e.target.dataset.n; if (!n) return;
-        aktiv = n;
-        nav.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.n === n));
-        zeichne(daten, n);
-      });
-    }
-    zeichne(daten, aktiv);
-    let breite = window.innerWidth, warte;
-    window.addEventListener("resize", () => {
-      if (window.innerWidth === breite) return;
-      breite = window.innerWidth;
-      clearTimeout(warte); warte = setTimeout(() => zeichne(daten, aktiv), 120);
-    });
+  .then(async d => {
+    oeffentlich = d;
+    zeige(d);
+    if (mitDemo || !window.crypto || !crypto.subtle) return;
+    const da = await fetch("erweitert.json", { method: "HEAD", cache: "no-store" }).then(a => a.ok, () => false);
+    if (!da) return;
+    $("erw").hidden = false;
+    const gemerkt = merker.lies();
+    if (!gemerkt) return;
+    try {                                    // gemerkter Schlüssel: gleich öffnen
+      const inhalt = await oeffnen(b64(gemerkt), await paketLaden());
+      erwZustand(true);
+      zeige(inhalt);
+    } catch (err) { merker.setze(null); }    // Passwort inzwischen geändert
   })
   .catch(() => { $("chart").innerHTML = '<p class="muted">Keine Daten gefunden (data.json).</p>'; });
 </script>
