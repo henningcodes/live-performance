@@ -59,6 +59,12 @@
   th:first-child, td:first-child { text-align: left; }
   td:last-child, th:last-child { font-weight: 600; color: var(--ink); padding-left: 14px; }
   td.leer { color: var(--line); }
+  .pos-kopf { margin: 0 0 6px; font-size: 12px; line-height: 1.6; max-width: 62ch; }
+  .pos { display: grid; grid-template-columns: 112px 1fr 1fr; font-size: 13px; }
+  .pos > div { padding: 9px 16px 9px 0; border-bottom: 1px solid var(--line); line-height: 1.55; }
+  .pos > .kopf { font-size: 12px; border-bottom-color: var(--ink); padding-top: 7px; padding-bottom: 7px; }
+  .pos > .kopf, .pos > .gr, .pos .leer { color: var(--muted); }
+  .pos .m { white-space: nowrap; }
   footer { margin-top: 48px; font-size: 12px; line-height: 1.6; max-width: 62ch; }
   footer p { margin: 0 0 10px; }
   .erw { margin-top: 28px; font-size: 12px; }
@@ -74,6 +80,10 @@
     .leiste { flex-direction: column; }
     .zahlen.eur { grid-template-columns: repeat(2, 1fr); }
     .hero.eur { font-size: 40px; }
+    .pos { grid-template-columns: 1fr 1fr; }
+    .pos > .gr { grid-column: 1 / -1; border-bottom: 0; padding-bottom: 0;
+                 font-size: 12px; letter-spacing: .06em; text-transform: uppercase; }
+    .pos > .kopf.gr { display: none; }
   }
 </style>
 </head>
@@ -102,6 +112,12 @@
 
 <h2>Monate</h2>
 <div class="scroll"><table id="tabelle"></table></div>
+
+<section id="pos-block" hidden>
+  <h2>Positionen</h2>
+  <p class="pos-kopf muted" id="pos-kopf"></p>
+  <div class="pos" id="pos"></div>
+</section>
 
 <footer>
   <p>Systematische Futures-Strategien<span id="fuss-vol"></span>, echtes Konto. Rendite in Prozent des aktuellen Kapitals,
@@ -136,6 +152,7 @@ const euro = (v, vz = true, einheit = " €") => v == null ? "–" :
   (v < 0 ? "−" : (vz && v > 0 ? "+" : "")) + de(Math.round(v), 0, 0) + einheit;
 const mio = v => v == null ? "–" : de(v / 1e6, 1, 2) + " Mio €";
 const datum = s => s ? s.slice(8, 10) + "." + s.slice(5, 7) + "." + s.slice(0, 4) : "";
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 let daten = null, aktiv = "gesamt", einheit = "pct";
 
@@ -197,6 +214,22 @@ function zeichne() {
   $("tabelle").className = eur ? "eur" : "";
 
   verlauf(tage, eur);
+  positionen();
+}
+
+// Positionen: nur die Richtung je Markt, nach Gruppen, ohne jede Zahl. Sie stehen nur in der
+// verschlüsselten Datei des erweiterten Modus; öffentlich bleibt der Abschnitt unsichtbar.
+function positionen() {
+  const p = daten.positionen, gruppen = p && p.reihen && p.reihen[aktiv];
+  $("pos-block").hidden = !gruppen || !gruppen.length;
+  if (!gruppen || !gruppen.length) return;
+  const zusammen = aktiv === "gesamt" || aktiv === "welt";
+  $("pos-kopf").textContent = (NAMEN[aktiv] || aktiv) + (zusammen ? ", netto je Markt" : "") +
+    ", zum Handelsschluss am " + datum(p.stand) + ". Nur die Richtung, ohne Größe. Währungen gegen den US-Dollar." +
+    (daten.demo ? " Die Positionen sind echt, auch wenn die Zahlen oben noch Beispieldaten sind." : "");
+  const liste = a => a.length ? a.map(n => `<span class="m">${esc(n)}</span>`).join(", ") : '<span class="leer">–</span>';
+  $("pos").innerHTML = '<div class="kopf gr"></div><div class="kopf">Long</div><div class="kopf">Short</div>' +
+    gruppen.map(g => `<div class="gr">${esc(g.name)}</div><div>${liste(g.long)}</div><div>${liste(g.short)}</div>`).join("");
 }
 
 // Achsenbeschriftung in Euro: Tausend und Millionen, so kurz wie die Stufe es erlaubt
