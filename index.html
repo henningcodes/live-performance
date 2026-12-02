@@ -104,8 +104,9 @@
 <div class="scroll"><table id="tabelle"></table></div>
 
 <footer>
-  <p>Systematische Futures-Strategien<span id="fuss-vol"></span>, echtes Konto. Rendite in Prozent des hinterlegten Kapitals,
-  nach Gebühren, ohne Zinsen auf die Sicherheiten. Tagesrenditen verkettet. Sharpe und
+  <p>Systematische Futures-Strategien<span id="fuss-vol"></span>, echtes Konto. Rendite in Prozent des aktuellen Kapitals,
+  also des hinterlegten Kapitals plus des aufgelaufenen Ergebnisses, wie bei einem Depot.
+  Nach Gebühren, ohne Zinsen auf die Sicherheiten. Tagesrenditen verkettet. Sharpe und
   Vol annualisiert, ab 20 Handelstagen. Ziel-Vol ist die angestrebte Volatilität des
   gesamten Systems. Der laufende Tag ist nicht enthalten.</p>
   <p id="fuss-erw" hidden></p>
@@ -160,8 +161,8 @@ function zeichne() {
   if (erw && daten.etf) fuss.textContent = "Erweiterter Modus: Euro-Beträge nach Gebühren. " + daten.etf.name +
     " ist eine gerechnete Anlage von " + mio(daten.etf.angelegt) + " im thesaurierenden ETF " + daten.etf.symbol +
     ", gekauft zum Schlusskurs vor dem " + datum(daten.etf.seit) + " und gehalten, ohne Kosten und ohne Umschichtung. " +
-    "Zusammen mit dem ETF: Tages-GuV aller drei, geteilt durch das Kapital der Strategien plus den ETF-Wert am Vorabend. " +
-    "Prozent sind verkettet, Euro addiert; beides passt deshalb nicht genau aufeinander.";
+    "Zusammen mit dem ETF: Tages-GuV aller drei, geteilt durch das aktuelle Kapital der Strategien plus den ETF-Wert am Vorabend. " +
+    "Die Positionen der Strategien richten sich weiter nach dem hinterlegten Kapital.";
 
   const jahr = daten.stand ? daten.stand.slice(0, 4) : null;
   const monat = daten.stand ? String(+daten.stand.slice(5, 7)) : null;
