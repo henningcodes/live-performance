@@ -1,7 +1,8 @@
 ﻿# live-performance
 
-Dieser Ordner enthält die Webseite mit der realisierten Live-Performance unserer beiden
-systematischen Futures-Strategien **S183** und **MBC**, zusammengerechnet und in Prozent.
+Dieser Ordner enthält die Webseite mit der realisierten Live-Performance unserer
+systematischen Futures-Strategien **S183**, **MBC** und **IFS** (seit 03.12.2026),
+zusammengerechnet und in Prozent.
 
 Die Seite liegt unter **https://henningcodes.github.io/live-performance/**
 (GitHub Pages, aus `main`, Wurzelverzeichnis).
