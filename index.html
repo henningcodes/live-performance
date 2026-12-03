@@ -140,7 +140,8 @@
 </div>
 
 <script>
-const NAMEN = { s183: "S183", mbc: "MBC", gesamt: "S183 + MBC", welt: "S183 + MBC + MSCI World", msci: "MSCI World" };
+const NAMEN = { s183: "S183", mbc: "MBC", ifs: "IFS", gesamt: "S183 + MBC + IFS",
+                welt: "S183 + MBC + IFS + MSCI World", msci: "MSCI World" };
 const MONATE = ["Jan","Feb","Mär","Apr","Mai","Jun","Jul","Aug","Sep","Okt","Nov","Dez"];
 const MERKER = "live-performance-schluessel";
 const $ = id => document.getElementById(id);
@@ -163,7 +164,7 @@ function zeichne() {
     (daten.stand ? "Stand " + datum(daten.stand) : "Start " + datum(daten.start));
   $("gesamt").className = "hero" + (eur ? " eur" : "");
   $("gesamt").textContent = !tage.length ? "–" : eur ? euro(k.eur) : pct(k.gesamt);
-  $("gesamt-label").textContent = (daten.demo ? "Beispiel · " : "") + "seit " + datum(daten.start) +
+  $("gesamt-label").textContent = (daten.demo ? "Beispiel · " : "") + "seit " + datum(r.start || daten.start) +
     (daten.ziel_vol && aktiv === "gesamt" ? " · Ziel-Vol " + pct(daten.ziel_vol, 0, false) + " p.a." : "");
   const neben = $("gesamt-neben");
   neben.hidden = !erw || !tage.length;
@@ -178,7 +179,8 @@ function zeichne() {
   if (erw && daten.etf) fuss.textContent = "Erweiterter Modus: Euro-Beträge nach Gebühren. " + daten.etf.name +
     " ist eine gerechnete Anlage von " + mio(daten.etf.angelegt) + " im thesaurierenden ETF " + daten.etf.symbol +
     ", gekauft zum Schlusskurs vor dem " + datum(daten.etf.seit) + " und gehalten, ohne Kosten und ohne Umschichtung. " +
-    "Zusammen mit dem ETF: Tages-GuV aller drei, geteilt durch das aktuelle Kapital der Strategien plus den ETF-Wert am Vorabend. " +
+    (daten.reihen.ifs && daten.reihen.ifs.start ? "IFS zählt ab " + datum(daten.reihen.ifs.start) + ". " : "") +
+    "Zusammen mit dem ETF: Tages-GuV der Strategien und des ETF, geteilt durch das aktuelle Kapital der Strategien plus den ETF-Wert am Vorabend. " +
     "Die Positionen der Strategien richten sich weiter nach dem hinterlegten Kapital.";
 
   const jahr = daten.stand ? daten.stand.slice(0, 4) : null;
@@ -213,7 +215,7 @@ function zeichne() {
   $("tabelle").innerHTML = h + "</tbody>";
   $("tabelle").className = eur ? "eur" : "";
 
-  verlauf(tage, eur);
+  verlauf(tage, eur, r.start || daten.start);
   positionen();
 }
 
@@ -237,10 +239,10 @@ const euroKurz = (v, schritt) => Math.abs(v) < 1e-9 ? "0" :
   Math.abs(v) >= 1e6 || schritt >= 1e6 ? zahl(v / 1e6, schritt >= 1e6 ? 0 : schritt >= 1e5 ? 1 : 2) + " Mio" :
   zahl(v / 1e3, schritt >= 1e3 ? 0 : 1) + " T";
 
-function verlauf(tage, eur) {
+function verlauf(tage, eur, start) {
   const box = $("chart");
   if (!tage.length) {
-    box.innerHTML = `<p class="muted">Start am ${datum(daten.start)}. Der erste Tag erscheint nach dem ersten Lauf.</p>`;
+    box.innerHTML = `<p class="muted">Start am ${datum(start)}. Der erste Tag erscheint nach dem ersten Lauf.</p>`;
     box.onpointermove = box.onpointerdown = box.onpointerleave = null;
     return;
   }
