@@ -45,6 +45,10 @@
        text-transform: uppercase; }
   .chart { position: relative; }
   .chart .label { margin: 14px 0 4px; }
+  .legende { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 8px; font-size: 12px; color: var(--muted); }
+  .legende span { display: inline-flex; align-items: center; gap: 7px; }
+  .legende i { display: inline-block; width: 16px; height: 0; border-top: 2px solid var(--ink); }
+  .legende i.vgl { border-top: 1.5px dashed var(--muted); }
   svg { display: block; width: 100%; height: auto; overflow: visible; }
   svg text { fill: var(--muted); font-size: 11px; }
   .tip { position: absolute; top: 0; pointer-events: none; padding: 6px 9px; font-size: 12px;
@@ -125,6 +129,7 @@
   Nach Gebühren, ohne Zinsen auf die Sicherheiten. Tagesrenditen verkettet. Sharpe und
   Vol annualisiert, ab 20 Handelstagen. Ziel-Vol ist die angestrebte Volatilität des
   gesamten Systems. Der laufende Tag ist nicht enthalten.</p>
+  <p id="fuss-msci" hidden></p>
   <p id="fuss-erw" hidden></p>
 </footer>
 
@@ -142,6 +147,7 @@
 <script>
 const NAMEN = { s183: "S183", mbc: "MBC", ifs: "IFS", gesamt: "S183 + MBC + IFS",
                 welt: "S183 + MBC + IFS + MSCI World", msci: "MSCI World" };
+const reihenName = n => !daten?.erweitert && n === "gesamt" ? "Strategien" : (NAMEN[n] || n);
 const MONATE = ["Jan","Feb","Mär","Apr","Mai","Jun","Jul","Aug","Sep","Okt","Nov","Dez"];
 const MERKER = "live-performance-schluessel";
 const $ = id => document.getElementById(id);
@@ -174,6 +180,10 @@ function zeichne() {
   hinweis.hidden = !daten.demo;
   if (daten.demo) hinweis.textContent = "Beispieldaten, keine echten Ergebnisse. Die echte Reihe beginnt am " +
     datum(daten.echter_start || daten.start) + " und ersetzt diese Zahlen nach dem ersten abgeschlossenen Handelstag.";
+  const fussMsci = $("fuss-msci");
+  fussMsci.hidden = erw || !daten.reihen.msci;
+  if (!erw && daten.reihen.msci) fussMsci.textContent =
+    "Vergleichsindex: MSCI World (thesaurierender ETF IWDA in EUR, reine Prozentrendite ab Start, ohne Kosten).";
   const fuss = $("fuss-erw");
   fuss.hidden = !erw;
   if (erw && daten.etf) fuss.textContent = "Erweiterter Modus: Euro-Beträge nach Gebühren. " + daten.etf.name +
@@ -256,11 +266,26 @@ function verlauf(tage, eur, start) {
   }
   const wert = v => eur ? euro(v) : pct(v);
   const klein = eur ? 2000 : 0.002;           // kleinste Spanne der Achsen
+  // Im Prozent-Modus auf der Gesamtreihe den MSCI World als Vergleichslinie mitzeichnen
+  const vReihe = !eur && aktiv === "gesamt" && daten.reihen.msci && daten.reihen.msci.tage.length
+    ? daten.reihen.msci.tage : null;
+  let vp = null;
+  if (vReihe) {
+    const vMap = new Map(vReihe.map(t => [t[0], { tag: t[1], kum: t[2] }]));
+    let letzt = 0;
+    vp = p.map((q, i) => {
+      if (!i) return { tag: null, kum: 0 };
+      const hit = vMap.get(q.d);
+      if (hit) { letzt = hit.kum; return hit; }
+      return { tag: null, kum: letzt };
+    });
+  }
   // in echten Pixeln zeichnen, damit die Schrift auch auf dem Telefon lesbar bleibt.
   // Oben der Verlauf, darunter kleiner der Rückgang vom Hoch, beide auf derselben Zeitachse.
   const W = Math.max(280, box.clientWidth), H = W < 520 ? 220 : 300, L = eur ? 60 : 46, R = 12, T = 10, B = 8;
   const H2 = W < 520 ? 100 : 124, T2 = 6, B2 = 26;
-  let lo = Math.min(0, ...p.map(x => x.kum)), hi = Math.max(0, ...p.map(x => x.kum));
+  const alleKum = p.map(x => x.kum).concat(vp ? vp.map(x => x.kum) : []);
+  let lo = Math.min(0, ...alleKum), hi = Math.max(0, ...alleKum);
   if (hi - lo < 2 * klein) { hi += klein; lo -= klein; }
   const pad = (hi - lo) * 0.08; lo -= pad; hi += pad;
   const x = i => L + (W - L - R) * (p.length > 1 ? i / (p.length - 1) : 0);
@@ -285,6 +310,7 @@ function verlauf(tage, eur, start) {
     g2 += `<text x="${x(i)}" y="${H2 - 6}" text-anchor="${i === 1 ? "start" : "middle"}">${txt}</text>`;
   });
   const pfad = p.map((q, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(q.kum).toFixed(1)).join("");
+  const vpfad = vp ? vp.map((q, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(q.kum).toFixed(1)).join("") : "";
 
   // Rückgang vom Hoch: 0 liegt oben, die Achse reicht bis knapp unter den tiefsten Punkt
   const tief = Math.min(-klein, ...p.map(q => q.dd)) * 1.08;
@@ -299,12 +325,17 @@ function verlauf(tage, eur, start) {
   const flaeche = pfad2 + `L${x(p.length - 1).toFixed(1)} ${y2(0)}L${x(0).toFixed(1)} ${y2(0)}Z`;
 
   const faden = (id, o, u) => `<line id="${id}" y1="${o}" y2="${u}" stroke="var(--muted)" stroke-width="1" visibility="hidden"/>`;
-  const punkt = (id, r) => `<circle id="${id}" r="${r}" fill="var(--ink)" stroke="var(--bg)" stroke-width="2" visibility="hidden"/>`;
+  const punkt = (id, r, farbe = "var(--ink)") => `<circle id="${id}" r="${r}" fill="${farbe}" stroke="var(--bg)" stroke-width="2" visibility="hidden"/>`;
   const was = eur ? "des Ergebnisses in Euro" : "der kumulierten Rendite";
-  box.innerHTML =
-    `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Verlauf ${was} seit Start, ${NAMEN[aktiv] || aktiv}">${g}` +
+  const legende = vp
+    ? `<div class="legende"><span><i></i>${esc(reihenName(aktiv))} (${pct(p[p.length - 1].kum)})</span>` +
+      `<span><i class="vgl"></i>MSCI World (${pct(vp[vp.length - 1].kum)})</span></div>`
+    : "";
+  box.innerHTML = legende +
+    `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Verlauf ${was} seit Start, ${esc(reihenName(aktiv))}">${g}` +
+    (vp ? `<path d="${vpfad}" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="4 3" stroke-linejoin="round" stroke-linecap="round"/>` : "") +
     `<path d="${pfad}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>` +
-    faden("fk", T, H - B) + punkt("pk", 4) + `</svg>` +
+    faden("fk", T, H - B) + (vp ? punkt("pkv", 3.5, "var(--muted)") : "") + punkt("pk", 4) + `</svg>` +
     `<div class="label">Drawdown</div>` +
     `<svg viewBox="0 0 ${W} ${H2}" role="img" aria-label="Rückgang vom bisherigen Hoch">` +
     `<path d="${flaeche}" fill="var(--ink)" fill-opacity=".1"/>${g2}` +
@@ -312,7 +343,7 @@ function verlauf(tage, eur, start) {
     faden("fk2", T2, H2 - B2) + punkt("pk2", 3.5) + `</svg>` +
     `<div class="tip" id="tip"></div>`;
   const svg = box.querySelector("svg"), tip = $("tip");
-  const setze = (id, attr) => { const e = $(id); for (const k in attr) e.setAttribute(k, attr[k]); };
+  const setze = (id, attr) => { const e = $(id); if (!e) return; for (const k in attr) e.setAttribute(k, attr[k]); };
   const zeige = e => {
     const b = svg.getBoundingClientRect(), mx = (e.clientX - b.left) / b.width * W;
     const i = Math.max(1, Math.min(p.length - 1, Math.round((mx - L) / (W - L - R) * (p.length - 1))));
@@ -321,14 +352,22 @@ function verlauf(tage, eur, start) {
     setze("fk2", { x1: x(i), x2: x(i), visibility: "visible" });
     setze("pk", { cx: x(i), cy: y(q.kum), visibility: "visible" });
     setze("pk2", { cx: x(i), cy: y2(q.dd), visibility: "visible" });
-    tip.innerHTML = `${datum(q.d)}<br><b>${wert(q.kum)}</b> seit Start<br>Tag ${wert(q.tag)}<br>Drawdown ${wert(q.dd)}`;
+    if (vp) {
+      const vq = vp[i];
+      setze("pkv", { cx: x(i), cy: y(vq.kum), visibility: "visible" });
+      tip.innerHTML = `${datum(q.d)}<br><b>${esc(reihenName(aktiv))} ${wert(q.kum)}</b> (Tag ${wert(q.tag)})` +
+        `<br>MSCI World ${wert(vq.kum)}` + (vq.tag != null ? ` (Tag ${wert(vq.tag)})` : "") +
+        `<br>Drawdown ${wert(q.dd)}`;
+    } else {
+      tip.innerHTML = `${datum(q.d)}<br><b>${wert(q.kum)}</b> seit Start<br>Tag ${wert(q.tag)}<br>Drawdown ${wert(q.dd)}`;
+    }
     tip.style.display = "block";
     const px = x(i) / W * b.width, rechts = px + 14 + tip.offsetWidth > b.width;
     tip.style.left = (rechts ? px - 14 - tip.offsetWidth : px + 14) + "px";
   };
   const weg = () => {
     tip.style.display = "none";
-    ["fk", "fk2", "pk", "pk2"].forEach(id => $(id).setAttribute("visibility", "hidden"));
+    ["fk", "fk2", "pk", "pk2", "pkv"].forEach(id => { const e = $(id); if (e) e.setAttribute("visibility", "hidden"); });
   };
   box.onpointermove = box.onpointerdown = zeige;
   box.onpointerleave = weg;
@@ -343,7 +382,7 @@ function zeige(neu) {
   const nav = $("nav");
   nav.hidden = namen.length < 2;
   nav.innerHTML = namen.map(n =>
-    `<button class="knopf" data-n="${n}" aria-pressed="${n === aktiv}">${NAMEN[n] || n}</button>`).join("");
+    `<button class="knopf" data-n="${n}" aria-pressed="${n === aktiv}">${esc(reihenName(n))}</button>`).join("");
   $("einheit").hidden = !daten.erweitert;
   $("einheit").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.e === einheit));
   zeichne();
