@@ -43,6 +43,10 @@
   .zahlen div b { display: block; font-size: 22px; font-weight: 400; margin-top: 2px; white-space: nowrap; }
   h2 { margin: 44px 0 10px; font-size: 12px; font-weight: 600; letter-spacing: .08em;
        text-transform: uppercase; }
+  .verlauf-kopf { display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+                  margin: 44px 0 10px; }
+  .verlauf-kopf h2 { margin: 0; }
+  .verlauf-kopf .knopf { font-size: 12px; }
   .chart { position: relative; }
   .chart .label { margin: 14px 0 4px; }
   .legende { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 8px; font-size: 12px; color: var(--muted); }
@@ -111,7 +115,10 @@
 
 <div class="zahlen" id="zahlen"></div>
 
-<h2>Verlauf</h2>
+<div class="verlauf-kopf">
+  <h2>Verlauf</h2>
+  <button class="knopf" id="vgl-knopf" type="button" aria-pressed="false" hidden>MSCI World vergleichen</button>
+</div>
 <div class="chart" id="chart"><p class="muted" id="leer">Lade …</p></div>
 
 <h2>Monate</h2>
@@ -161,7 +168,7 @@ const mio = v => v == null ? "–" : de(v / 1e6, 1, 2) + " Mio €";
 const datum = s => s ? s.slice(8, 10) + "." + s.slice(5, 7) + "." + s.slice(0, 4) : "";
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-let daten = null, aktiv = "gesamt", einheit = "pct";
+let daten = null, aktiv = "gesamt", einheit = "pct", vergleich = false;
 
 function zeichne() {
   const r = daten.reihen[aktiv], k = r.kennzahlen, tage = r.tage;
@@ -250,7 +257,12 @@ const euroKurz = (v, schritt) => Math.abs(v) < 1e-9 ? "0" :
   zahl(v / 1e3, schritt >= 1e3 ? 0 : 1) + " T";
 
 function verlauf(tage, eur, start) {
-  const box = $("chart");
+  const box = $("chart"), vglKnopf = $("vgl-knopf");
+  const kannVgl = !eur && aktiv === "gesamt" && !!(daten.reihen.msci && daten.reihen.msci.tage.length);
+  if (vglKnopf) {
+    vglKnopf.hidden = !kannVgl || !tage.length;
+    vglKnopf.setAttribute("aria-pressed", String(kannVgl && vergleich));
+  }
   if (!tage.length) {
     box.innerHTML = `<p class="muted">Start am ${datum(start)}. Der erste Tag erscheint nach dem ersten Lauf.</p>`;
     box.onpointermove = box.onpointerdown = box.onpointerleave = null;
@@ -266,9 +278,8 @@ function verlauf(tage, eur, start) {
   }
   const wert = v => eur ? euro(v) : pct(v);
   const klein = eur ? 2000 : 0.002;           // kleinste Spanne der Achsen
-  // Im Prozent-Modus auf der Gesamtreihe den MSCI World als Vergleichslinie mitzeichnen
-  const vReihe = !eur && aktiv === "gesamt" && daten.reihen.msci && daten.reihen.msci.tage.length
-    ? daten.reihen.msci.tage : null;
+  // Optionales Overlay: im Prozent-Modus auf der Gesamtreihe per Knopf dazuschaltbar
+  const vReihe = kannVgl && vergleich ? daten.reihen.msci.tage : null;
   let vp = null;
   if (vReihe) {
     const vMap = new Map(vReihe.map(t => [t[0], { tag: t[1], kum: t[2] }]));
@@ -397,6 +408,10 @@ $("einheit").addEventListener("click", e => {
   const w = e.target.dataset.e; if (!w) return;
   einheit = w;
   $("einheit").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.e === w));
+  zeichne();
+});
+$("vgl-knopf").addEventListener("click", () => {
+  vergleich = !vergleich;
   zeichne();
 });
 let breite = window.innerWidth, warte;
